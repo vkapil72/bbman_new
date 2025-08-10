@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Bomberman</title>
+  <style>
+    body {
+      margin: 0;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100vh;
+    }
+    canvas {
+      background: #333;
+      image-rendering: pixelated;
+    }
+    #controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 10px;
+      user-select: none;
+    }
+    #controls div {
+      display: flex;
+      justify-content: center;
+    }
+    #controls button {
+      font-size: 2rem;
+      padding: 15px;
+      margin: 5px;
+      background: #444;
+      color: white;
+      border: none;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="480" height="480"></canvas>
+  <div id="controls">
+    <button data-dir="up">↑</button>
+    <div>
+      <button data-dir="left">←</button>
+      <button data-dir="bomb">💣</button>
+      <button data-dir="right">→</button>
+    </div>
+    <button data-dir="down">↓</button>
+  </div>
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const TILE = 48;
+
+    const map = [
+      ['wall','wall','wall','wall','wall','wall','wall','wall','wall','wall'],
+      ['wall','empty','brick','empty','brick','empty','brick','empty','brick','wall'],
+      ['wall','brick','wall','brick','wall','brick','wall','brick','wall','wall'],
+      ['wall','empty','brick','empty','brick','empty','brick','empty','brick','wall'],
+      ['wall','brick','wall','brick','wall','brick','wall','brick','wall','wall'],
+      ['wall','empty','brick','empty','brick','empty','brick','empty','brick','wall'],
+      ['wall','brick','wall','brick','wall','brick','wall','brick','wall','wall'],
+      ['wall','empty','brick','empty','brick','empty','brick','empty','brick','wall'],
+      ['wall','brick','brick','brick','brick','brick','brick','brick','brick','wall'],
+      ['wall','wall','wall','wall','wall','wall','wall','wall','wall','wall']
+    ];
+
+    const player = {x: 1, y: 1};
+    let bombs = [];
+    let explosions = [];
+
+    function drawTile(type, x, y) {
+      ctx.fillStyle = {
+        wall: '#555',
+        brick: '#b5651d',
+        empty: '#222',
+        bomb: '#000',
+        explosion: 'orange',
+        player: 'lime'
+      }[type] || 'magenta';
+      ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+    }
+
+    function render() {
+      for (let y = 0; y < map.length; y++) {
+        for (let x = 0; x < map[y].length; x++) {
+          drawTile(map[y][x], x, y);
+        }
+      }
+      bombs.forEach(b => drawTile('bomb', b.x, b.y));
+      explosions.forEach(e => drawTile('explosion', e.x, e.y));
+      drawTile('player', player.x, player.y);
+    }
+
+    function placeBomb() {
+      if (!bombs.some(b => b.x === player.x && b.y === player.y)) {
+        bombs.push({x: player.x, y: player.y, timer: 2000});
+      }
+    }
+
+    function explode(bomb) {
+      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+      explosions.push({x: bomb.x, y: bomb.y, timer: 500});
+      for (let [dx, dy] of dirs) {
+        for (let r = 1; r <= 2; r++) {
+          const nx = bomb.x + dx * r;
+          const ny = bomb.y + dy * r;
+          if (map[ny][nx] === 'wall') break;
+          explosions.push({x: nx, y: ny, timer: 500});
+          if (map[ny][nx] === 'brick') {
+            map[ny][nx] = 'empty';
+            break;
+          }
+        }
+      }
+    }
+
+    function update(delta) {
+      bombs.forEach(b => b.timer -= delta);
+      bombs = bombs.filter(b => {
+        if (b.timer <= 0) {
+          explode(b);
+          return false;
+        }
+        return true;
+      });
+
+      explosions.forEach(e => e.timer -= delta);
+      explosions = explosions.filter(e => e.timer > 0);
+
+      if (explosions.some(e => e.x === player.x && e.y === player.y)) {
+        alert('Game Over!');
+        location.reload();
+      }
+    }
+
+    function movePlayer(dx, dy) {
+      const nx = player.x + dx;
+      const ny = player.y + dy;
+      if (map[ny][nx] === 'empty') {
+        player.x = nx;
+        player.y = ny;
+      }
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowUp') movePlayer(0, -1);
+      if (e.key === 'ArrowDown') movePlayer(0, 1);
+      if (e.key === 'ArrowLeft') movePlayer(-1, 0);
+      if (e.key === 'ArrowRight') movePlayer(1, 0);
+      if (e.key === ' ') placeBomb();
+    });
+
+    document.getElementById('controls').addEventListener('touchstart', e => {
+      const dir = e.target.dataset.dir;
+      if (dir === 'up') movePlayer(0, -1);
+      if (dir === 'down') movePlayer(0, 1);
+      if (dir === 'left') movePlayer(-1, 0);
+      if (dir === 'right') movePlayer(1, 0);
+      if (dir === 'bomb') placeBomb();
+    });
+
+    let lastTime = performance.now();
+    function loop(time) {
+      const delta = time - lastTime;
+      lastTime = time;
+      update(delta);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    loop(lastTime);
+  </script>
+</body>
+</html>
